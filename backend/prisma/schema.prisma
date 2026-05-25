@@ -1,0 +1,423 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                     String            @id @default(uuid())
+  email                  String?           @unique
+  phoneNumber            String?           @unique
+  passwordHash           String?
+  fullName               String
+  avatarUrl              String?
+  role                   UserRole
+  status                 UserStatus        @default(ACTIVE)
+  lastLoginAt            DateTime?
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  hometown               String?
+  customerBookings       Booking[]         @relation("CustomerBookings")
+  counterBookingsHandled Booking[]         @relation("CounterBookingsHandled")
+  seatHolds              SeatHold[]
+  checkedInTickets       Ticket[]          @relation("TicketCheckedInBy")
+  issuedTickets          Ticket[]          @relation("TicketOwner")
+  authAccounts           UserAuthAccount[]
+  sessions               UserSession[]
+
+  @@index([role, status])
+}
+
+model UserAuthAccount {
+  id             String       @id @default(uuid())
+  userId         String
+  provider       AuthProvider
+  providerUserId String
+  providerEmail  String?
+  providerPhone  String?
+  isPrimary      Boolean      @default(false)
+  linkedAt       DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+}
+
+model Cinema {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  addressLine String
+  ward        String?
+  district    String?
+  city        String
+  latitude    Decimal? @db.Decimal(9, 6)
+  longitude   Decimal? @db.Decimal(9, 6)
+  phoneNumber String?
+  email       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  imageUrl    String?
+  rooms       Room[]
+
+  @@index([city, isActive])
+}
+
+model Room {
+  id              String     @id @default(uuid())
+  cinemaId        String
+  code            String
+  name            String
+  roomType        RoomType
+  totalRows       Int
+  totalColumns    Int
+  isActive        Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  imageUrl        String?
+  seatLayoutRules Json?
+  cinema          Cinema     @relation(fields: [cinemaId], references: [id])
+  schedules       Schedule[]
+  seats           Seat[]
+
+  @@unique([cinemaId, code])
+  @@index([cinemaId, roomType, isActive])
+}
+
+model Seat {
+  id           String     @id @default(uuid())
+  roomId       String
+  rowLabel     String
+  columnNumber Int
+  seatNumber   String
+  seatType     SeatType
+  status       SeatStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  room         Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  seatHolds    SeatHold[]
+  tickets      Ticket[]
+
+  @@unique([roomId, rowLabel, columnNumber])
+  @@unique([roomId, seatNumber])
+  @@index([roomId, seatType, status])
+}
+
+model Movie {
+  id               String       @id @default(uuid())
+  code             String       @unique
+  title            String
+  slug             String       @unique
+  synopsis         String?
+  durationMinutes  Int
+  ageRating        String?
+  posterUrl        String?
+  trailerUrl       String?
+  language         String?
+  subtitleLanguage String?
+  releaseDate      DateTime?
+  endDate          DateTime?
+  genres           String[]     @default([])
+  status           MovieStatus  @default(DRAFT)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  actors           String?
+  director         String?
+  gallery          MovieImage[]
+  schedules        Schedule[]
+
+  @@index([status, releaseDate])
+}
+
+model MovieImage {
+  id           String   @id @default(uuid())
+  movieId      String
+  imageUrl     String
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  movie        Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@index([movieId, displayOrder])
+}
+
+model Schedule {
+  id                    String         @id @default(uuid())
+  movieId               String
+  roomId                String
+  startAt               DateTime
+  endAt                 DateTime
+  cleaningBufferMinutes Int            @default(15)
+  cleanupEndsAt         DateTime
+  basePrice             Decimal        @db.Decimal(12, 2)
+  status                ScheduleStatus @default(SCHEDULED)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  bookings              Booking[]
+  movie                 Movie          @relation(fields: [movieId], references: [id])
+  room                  Room           @relation(fields: [roomId], references: [id])
+  seatHolds             SeatHold[]
+  tickets               Ticket[]
+
+  @@index([movieId, status, startAt])
+  @@index([roomId, startAt, cleanupEndsAt])
+  @@index([startAt, endAt])
+}
+
+model Booking {
+  id               String         @id @default(uuid())
+  code             String         @unique
+  scheduleId       String
+  customerId       String?
+  handledByStaffId String?
+  channel          BookingChannel
+  status           BookingStatus  @default(PENDING)
+  subtotalAmount   Decimal        @db.Decimal(12, 2)
+  discountAmount   Decimal        @default(0) @db.Decimal(12, 2)
+  totalAmount      Decimal        @db.Decimal(12, 2)
+  notes            String?
+  expiresAt        DateTime?
+  confirmedAt      DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  customer         User?          @relation("CustomerBookings", fields: [customerId], references: [id])
+  handledByStaff   User?          @relation("CounterBookingsHandled", fields: [handledByStaffId], references: [id])
+  schedule         Schedule       @relation(fields: [scheduleId], references: [id])
+  bookingCombos    BookingCombo[]
+  payments         Payment[]
+  tickets          Ticket[]
+
+  @@index([scheduleId, status])
+  @@index([customerId, createdAt])
+  @@index([handledByStaffId, createdAt])
+}
+
+model Ticket {
+  id            String       @id @default(uuid())
+  code          String       @unique
+  bookingId     String
+  scheduleId    String
+  seatId        String
+  ownerUserId   String?
+  checkedInById String?
+  qrCode        String       @unique
+  unitPrice     Decimal      @db.Decimal(12, 2)
+  status        TicketStatus @default(RESERVED)
+  checkedInAt   DateTime?
+  cancelledAt   DateTime?
+  refundedAt    DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  booking       Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  checkedInBy   User?        @relation("TicketCheckedInBy", fields: [checkedInById], references: [id])
+  ownerUser     User?        @relation("TicketOwner", fields: [ownerUserId], references: [id])
+  schedule      Schedule     @relation(fields: [scheduleId], references: [id])
+  seat          Seat         @relation(fields: [seatId], references: [id])
+
+  @@unique([scheduleId, seatId])
+  @@index([bookingId])
+  @@index([scheduleId, status])
+  @@index([ownerUserId, createdAt])
+}
+
+model Combo {
+  id            String         @id @default(uuid())
+  code          String         @unique
+  name          String
+  description   String?
+  price         Decimal        @db.Decimal(12, 2)
+  stockQuantity Int?
+  imageUrl      String?
+  status        ComboStatus    @default(ACTIVE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  category      String         @default("combo")
+  isCustom      Boolean        @default(false)
+  bookingCombos BookingCombo[]
+
+  @@index([status, name])
+}
+
+model BookingCombo {
+  id         String   @id @default(uuid())
+  bookingId  String
+  comboId    String
+  quantity   Int
+  unitPrice  Decimal  @db.Decimal(12, 2)
+  totalPrice Decimal  @db.Decimal(12, 2)
+  createdAt  DateTime @default(now())
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  combo      Combo    @relation(fields: [comboId], references: [id])
+
+  @@unique([bookingId, comboId])
+  @@index([comboId])
+}
+
+model Payment {
+  id           String        @id @default(uuid())
+  bookingId    String
+  method       PaymentMethod
+  status       PaymentStatus @default(PENDING)
+  gatewayTxnId String?       @unique
+  amount       Decimal       @db.Decimal(12, 2)
+  paidAt       DateTime?
+  failedAt     DateTime?
+  refundedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  booking      Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, status])
+}
+
+model SeatHold {
+  id           String     @id @default(uuid())
+  scheduleId   String
+  seatId       String
+  userId       String?
+  sessionToken String?
+  status       HoldStatus @default(ACTIVE)
+  expiresAt    DateTime
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  schedule     Schedule   @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  seat         Seat       @relation(fields: [seatId], references: [id])
+  user         User?      @relation(fields: [userId], references: [id])
+
+  @@index([scheduleId, seatId, status, expiresAt])
+  @@index([userId, status, expiresAt])
+}
+
+model UserSession {
+  id           String   @id @default(uuid())
+  userId       String
+  refreshToken String   @unique
+  deviceInfo   String?
+  ipAddress    String?
+  isRevoked    Boolean  @default(false)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRevoked])
+}
+
+model PasswordReset {
+  id        String   @id @default(uuid())
+  email     String
+  token     String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([email, token])
+}
+
+enum UserRole {
+  ADMIN
+  STAFF
+  CUSTOMER
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+  INACTIVE
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  FACEBOOK
+  PHONE
+}
+
+enum RoomType {
+  STANDARD
+  VIP
+  IMAX
+  FOUR_DX
+}
+
+enum SeatType {
+  STANDARD
+  VIP
+  COUPLE
+}
+
+enum SeatStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+enum MovieStatus {
+  DRAFT
+  UPCOMING
+  NOW_SHOWING
+  ENDED
+  ARCHIVED
+}
+
+enum ScheduleStatus {
+  SCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+enum BookingChannel {
+  ONLINE
+  COUNTER
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  MOMO
+  ZALOPAY
+  ATM_CARD
+  VISA
+  MASTER_CARD
+  VNPAY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  EXPIRED
+}
+
+enum TicketStatus {
+  RESERVED
+  BOOKED
+  CHECKED_IN
+  CANCELLED
+  REFUNDED
+  EXPIRED
+}
+
+enum HoldStatus {
+  ACTIVE
+  CONVERTED
+  EXPIRED
+  RELEASED
+}
+
+enum ComboStatus {
+  ACTIVE
+  INACTIVE
+}

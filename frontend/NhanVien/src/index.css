@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color: #111827;
+  background:
+    radial-gradient(circle at top left, rgba(248, 96, 45, 0.18), transparent 32%),
+    radial-gradient(circle at right center, rgba(15, 76, 92, 0.16), transparent 30%),
+    linear-gradient(180deg, #fff8f3 0%, #f5fbfc 100%);
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-3xl border border-white/60 bg-white/85 shadow-xl backdrop-blur;
+  }
+
+  .field {
+    @apply w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-staff-400 focus:ring-2 focus:ring-staff-100;
+  }
+
+  .label {
+    @apply mb-2 block text-sm font-medium text-slate-700;
+  }
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* QR Scanner Styling */
+#reader {
+  border: none !important;
+  border-radius: 1rem !important;
+}
+
+#reader__dashboard_section_csr button {
+  @apply px-4 py-2 bg-staff-500 text-white text-xs font-bold rounded-lg hover:bg-staff-600 transition-colors shadow-md border-none;
+}
+
+#reader__dashboard_section_csr select {
+  @apply block w-full mt-2 rounded-lg border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none;
+}
+
+#reader__camera_selection {
+  @apply mb-4 !block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700;
+}
+
+#reader img {
+  display: none;
+}
+
+#reader__scan_region {
+  background: #000;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+#reader__status_span {
+  @apply text-[10px] font-bold text-slate-500 mt-2 block;
+}
+
+#reader__dashboard_section_swaplink {
+  @apply text-xs text-staff-600 font-bold hover:underline mt-2 inline-block;
+}
